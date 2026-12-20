@@ -1,0 +1,77 @@
+# Kubernetes credentials & kubeconfigs
+.kube/
+kubeconfig
+kubeconfig.*
+*.kubeconfig
+*.kubeconfig.yaml
+*.kubeconfig.yml
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Secrets, keys, and certificates
+*.key
+*.pem
+*.crt
+*.csr
+*.p12
+*.pfx
+*.jks
+*.der
+*.dec.yaml
+*.dec.yml
+*.decrypted.yaml
+*.decrypted.yml
+*.plaintext.yaml
+*.plaintext.yml
+secrets.local.yaml
+secrets.local.yml
+values.secret.yaml
+values.secret.yml
+values.secrets.yaml
+values.secrets.yml
+
+# Local overrides & Helm artifacts
+values.local.yaml
+values.local.yml
+*.local.yaml
+*.local.yml
+*.tgz
+*.tgz.prov
+.helm/
+rendered/
+*.rendered.yaml
+*.rendered.yml
+helm-output/
+
+# Argo CD local config & caches
+.argocd/
+.cache/
+
+# Logs, temporary & backup files
+*.log
+*.tmp
+*.bak
+*.orig
+*.swp
+*.swo
+*~
+tmp/
+
+# IDE & editor files
+.vscode/
+.idea/
+*.iml
+.fleet/
+*.sublime-project
+*.sublime-workspace
+
+# OS generated files
+.DS_Store
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
