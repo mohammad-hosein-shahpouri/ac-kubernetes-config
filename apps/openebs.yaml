@@ -1,0 +1,40 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: openebs
+  namespace: openebs
+spec:
+  project: arvancloud-challenge
+
+  sources:
+    - name: "helm-chart"
+      repoURL: https://openebs.github.io/openebs
+      chart: openebs
+      helm:
+        namespace: openebs
+        valueFiles:
+          - $values/services/openebs/values.override.yaml
+      targetRevision: "4.6.2"
+    - name: "github-repo"
+      repoURL: https://github.com/mohammad-hosein-shahpouri/ac-kubernetes-config.git
+      targetRevision: develop
+      ref: values
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: openebs
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 5s
+        maxDuration: 3m
+        factor: 2
