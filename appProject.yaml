@@ -10,6 +10,8 @@ spec:
   destinations:
     - namespace: openebs
       server: https://kubernetes.default.svc
+    - namespace: ray-system
+      server: https://kubernetes.default.svc
   orphanedResources:
     warn: true
   sourceRepos:
