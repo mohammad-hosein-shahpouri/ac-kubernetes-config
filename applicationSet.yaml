@@ -1,0 +1,36 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: arvancloud-challenge
+  namespace: argocd
+spec:
+  generators:
+    - git:
+        repoURL: https://github.com/mohammad-hosein-shahpouri/ac-kubernetes-config.git
+        revision: develop
+  template:
+    metadata:
+      name: "{{path.basename}}"
+    spec:
+      project: arvancloud-challenge
+      sources:
+        repoURL: https://github.com/mohammad-hosein-shahpouri/ac-kubernetes-config.git
+        targetRevision: develop
+        path: apps
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{path.basename}}"
+      ignoreDifferences: []
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
+        retry:
+          limit: 3
+          backoff:
+            duration: 5s
+            maxDuration: 3m
+            factor: 2
