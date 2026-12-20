@@ -3,4 +3,5 @@ server:
     type: LoadBalancer
     # Annotations added to the argocd-server Kubernetes Service
     annotations:
-      "lbipam.cilium.io/ips": "172.16.2.108"
+      lbipam.cilium.io/ips: "172.16.2.108"
+      lbipam.cilium.io/sharing-key: "rjCzPOjq7wBw"
