@@ -20,6 +20,11 @@ spec:
       repoURL: https://github.com/mohammad-hosein-shahpouri/ac-kubernetes-config.git
       targetRevision: develop
       ref: values
+    - name: additional-resources
+      repoURL: https://github.com/mohammad-hosein-shahpouri/ac-kubernetes-config.git
+      targetRevision: develop
+      ref: additional-resources
+      path: services/envoyproxy/additional-resources
 
   destination:
     server: https://kubernetes.default.svc
