@@ -14,7 +14,7 @@ spec:
         # passCredentials: true
         namespace: monitoring
         valueFiles:
-          - $values/services/prometheus-adapter/values.dev.yaml
+          - $values/services/prometheus-adapter/values.override.yaml
       targetRevision: "5.5.0"
     - name: "github-repo"
       repoURL: https://github.com/mohammad-hosein-shahpouri/ac-kubernetes-config.git
