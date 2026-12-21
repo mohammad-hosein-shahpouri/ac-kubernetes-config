@@ -32,11 +32,22 @@ spec:
                 - bash
                 - -c
                 - |
+                  set -e
+                  BASE_NUMPY=$(python -c "import numpy; print(numpy.__version__)")
+                  echo "Base image numpy: ${BASE_NUMPY}"
                   pip install --no-cache-dir \
                     --target=/opt/deps \
                     --extra-index-url https://download.pytorch.org/whl/cpu \
                     "https://github.com/vllm-project/vllm/releases/download/v0.17.1/vllm-0.17.1+cpu-cp38-abi3-manylinux_2_35_x86_64.whl" \
-                    fastapi pydantic
+                    fastapi pydantic "numpy==${BASE_NUMPY}" || {
+                      echo "numpy==${BASE_NUMPY} conflicts with vLLM; co-installing pandas into /opt/deps"
+                      rm -rf /opt/deps/*
+                      pip install --no-cache-dir \
+                        --target=/opt/deps \
+                        --extra-index-url https://download.pytorch.org/whl/cpu \
+                        "https://github.com/vllm-project/vllm/releases/download/v0.17.1/vllm-0.17.1+cpu-cp38-abi3-manylinux_2_35_x86_64.whl" \
+                        fastapi pydantic pandas
+                    }
               resources:
                 requests:
                   cpu: "2"
