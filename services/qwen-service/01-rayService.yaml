@@ -37,8 +37,8 @@ spec:
                     --target=/opt/deps \
                     --extra-index-url https://download.pytorch.org/whl/cpu \
                     "https://github.com/vllm-project/vllm/releases/download/v0.17.1/vllm-0.17.1+cpu-cp38-abi3-manylinux_2_35_x86_64.whl" \
-                    fastapi pydantic pandas pyarrow
-                  PYTHONPATH="/opt/deps" python -c "import numpy, pandas, pyarrow, ray, ray.serve, vllm; print('OK:', numpy.__version__, pandas.__version__, pyarrow.__version__, vllm.__version__)"
+                    fastapi pydantic pandas pyarrow scipy
+                    PYTHONPATH="/opt/deps" python -c "import numpy, pandas, pyarrow, scipy, ray, ray.serve; from transformers import AutoTokenizer; from vllm import AsyncEngineArgs, AsyncLLMEngine, SamplingParams; print('OK:', numpy.__version__, scipy.__version__)"
               resources:
                 requests:
                   cpu: "2"
