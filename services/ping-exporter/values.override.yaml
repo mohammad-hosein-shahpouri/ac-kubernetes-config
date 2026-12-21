@@ -1,0 +1,105 @@
+# Workload kind: "Deployment" or "DaemonSet"
+kind: DaemonSet
+
+replicaCount: 1
+
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # Annotations to add to the service account
+  annotations: {}
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9427"
+
+podLabels: {}
+
+# Rollout strategy, could be "Recreate" or "RollingUpdate"
+strategy:
+  type: RollingUpdate
+
+podSecurityContext: {}
+  # fsGroup: 2000
+
+service:
+  type: ClusterIP
+  port: 9427
+  annotations: {}
+  # prometheus.io/scrape: "true"
+  # prometheus.io/port: "9427"
+
+ingress:
+  enabled: false
+
+# If you do want to specify resources, uncomment the following lines, adjust
+# them as necessary, and remove the curly braces after 'resources:'.
+resources: {}
+  # limits:
+  #   cpu: 100m
+  #   memory: 128Mi
+  # requests:
+  #   cpu: 100m
+  #   memory: 128Mi
+
+nodeSelector: {}
+
+tolerations:
+  - operator: Exists
+
+affinity: {}
+
+# Additional ping_exporter command line arguments.
+args: []
+
+# The 'config' block contains the contents of the YAML based config file.
+config:
+  targets:
+    - host: 172.16.2.15
+      name: master1
+
+    - host: 172.16.2.241
+      name: master2
+
+    - host: 172.16.2.108
+      name: master3
+
+    - host: 172.16.2.45
+      name: worker1
+
+    - host: 172.16.2.114
+      name: worker2
+
+  dns:
+    refresh: 2m15s
+    nameserver: 1.1.1.1
+
+  ping:
+    interval: 2s
+    timeout: 3s
+    history-size: 42
+    payload-size: 120
+
+# Create a serviceMonitor resource to be consumed by Prometheus Operator
+serviceMonitor:
+  enabled: false
+  scrapeInterval: 60s
+  scrapeTimeout: 30s
+
+# Create basic Prometheus alerting rules
+prometheusRules:
+  enabled: true
+
+# add rbac to look up targets by service name
+k8sresolver:
+  create: false
+
+# Enable connection tests post-deployment
+testConnection:
+  enabled: true
