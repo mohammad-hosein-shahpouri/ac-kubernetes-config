@@ -11,7 +11,7 @@ spec:
         import_path: serve_qwen:entrypoint
         runtime_env:
           pip:
-            - "https://github.com/vllm-project/vllm/releases/download/v0.17.0/vllm-0.17.0+cpu-cp38-abi3-manylinux_2_34_x86_64.whl"
+            - "https://github.com/vllm-project/vllm/releases/download/v0.35.0/vllm-0.35.0-cp38-abi3-manylinux_2_28_x86_64.whl"
             - fastapi
             - pydantic
         deployments:
