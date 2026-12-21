@@ -1,0 +1,52 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ray-cluster-route
+  namespace: ray-system
+spec:
+  hostnames:
+    - 172.16.2.45
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: ray-gateway
+      sectionName: backend
+  rules:
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: ray-cluster-kuberay-head-svc
+          port: 10001
+          weight: 1
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: ray-cluster-kuberay-head-svc
+          port: 8265
+          weight: 1
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: ray-cluster-kuberay-head-svc
+          port: 6379
+          weight: 1
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: ray-cluster-kuberay-head-svc
+          port: 8080
+          weight: 1
+    - backendRefs:
+        - group: ""
+          kind: Service
+          name: ray-cluster-kuberay-head-svc
+          port: 8000
+          weight: 1
+      # matches:
+      #   - headers:
+      #       - name: host
+      #         type: Exact
+      #         value: 172.16.2.45:7070
+      #     path:
+      #       type: PathPrefix
+      #       value: /

@@ -1,0 +1,17 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: ray-gateway
+  namespace: ray-system
+spec:
+  gatewayClassName: envoyproxy
+  infrastructure:
+    annotations:
+      io.cilium/lb-ipam-ips: 172.16.2.45
+  listeners:
+    - allowedRoutes:
+        namespaces:
+          from: Same
+      name: http
+      port: 80
+      protocol: HTTP
