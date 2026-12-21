@@ -1,0 +1,96 @@
+apiVersion: ray.io/v1
+kind: RayService
+metadata:
+  name: qwen-service
+spec:
+  serveConfigV2: |
+    applications:
+      - name: qwen-app
+        route_prefix: /
+        import_path: serve_qwen:entrypoint
+        runtime_env:
+          pip:
+            - "https://github.com/vllm-project/vllm/releases/download/v0.17.0/vllm-0.17.0+cpu-cp38-abi3-manylinux_2_34_x86_64.whl"
+            - fastapi
+            - pydantic
+        deployments:
+          - name: qwen_vllm_deployment
+            num_replicas: 1
+            ray_actor_options:
+              num_cpus: 4
+              num_gpus: 0
+  rayClusterConfig:
+    rayVersion: "2.44.1"
+    headGroupSpec:
+      rayStartParams:
+        dashboard-host: "0.0.0.0"
+        num-cpus: "0"
+      template:
+        spec:
+          containers:
+            - name: ray-head
+              image: rayproject/ray:2.44.1-py311-cpu
+              ports:
+                - containerPort: 6379
+                  name: gcs-server
+                - containerPort: 8265
+                  name: dashboard
+                - containerPort: 10001
+                  name: client
+                - containerPort: 8000
+                  name: serve
+              env:
+                - name: PYTHONPATH
+                  value: "/app"
+                - name: PIP_EXTRA_INDEX_URL
+                  value: "https://download.pytorch.org/whl/cpu"
+              resources:
+                limits:
+                  cpu: "2"
+                  memory: "4Gi"
+                requests:
+                  cpu: "2"
+                  memory: "4Gi"
+              volumeMounts:
+                - name: code-volume
+                  mountPath: /app
+          volumes:
+            - name: code-volume
+              configMap:
+                name: qwen-serve-code
+    workerGroupSpecs:
+      - replicas: 1
+        minReplicas: 1
+        maxReplicas: 1
+        groupName: cpu-group
+        rayStartParams: {}
+        template:
+          spec:
+            containers:
+              - name: ray-worker
+                image: rayproject/ray:2.44.1-py311-cpu
+                env:
+                  - name: PYTHONPATH
+                    value: "/app"
+                  - name: PIP_EXTRA_INDEX_URL
+                    value: "https://download.pytorch.org/whl/cpu"
+                  - name: VLLM_TARGET_DEVICE
+                    value: "cpu"
+                  - name: VLLM_CPU_KVCACHE_SPACE
+                    value: "2"
+                  - name: VLLM_CPU_OMP_THREADS_BIND
+                    value: "nobind"
+                resources:
+                  limits:
+                    cpu: "4"
+                    memory: "8Gi"
+                  requests:
+                    cpu: "4"
+                    memory: "8Gi"
+                volumeMounts:
+                  - name: code-volume
+                    mountPath: /app
+            volumes:
+              - name: code-volume
+                configMap:
+                  name: qwen-serve-code
