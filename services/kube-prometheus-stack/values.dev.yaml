@@ -1,0 +1,182 @@
+global:
+  rbac:
+    create: true
+
+cleanPrometheusOperatorObjectNames: true
+
+prometheusOperator:
+  fullnameOverride: "prometheus-operator"
+
+prometheus:
+  fullnameOverride: "prometheus"
+  enabled: true
+  agentMode: false
+
+  service:
+    enabled: true
+    annotations:
+      lbipam.cilium.io/ips: 172.16.2.114
+      lbipam.cilium.io/sharing-key: "zgZpYmjS0wfx"
+    type: LoadBalancer
+
+  podDisruptionBudget:
+    enabled: true
+    minAvailable: 1
+
+  verticalPodAutoscaler:
+    enabled: false
+
+  serviceMonitor:
+    selfMonitor: true
+
+  prometheusSpec:
+    ## Interval between consecutive scrapes.
+    ## Defaults to 30s.
+    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/release-0.44/pkg/prometheus/promcfg.go#L180-L183
+    ##
+    scrapeInterval: "15s"
+    scrapeTimeout: "12s"
+
+    ## EnableAdminAPI enables Prometheus the administrative HTTP API which includes functionality such as deleting time series.
+    ## This is disabled by default.
+    ## ref: https://prometheus.io/docs/prometheus/latest/querying/api/#tsdb-admin-apis
+    ##
+    enableAdminAPI: true
+
+    enableFeatures:
+      - promql-experimental-functions
+      - auto-reload-config
+
+    additionalArgs:
+      - name: web.enable-otlp-receiver
+
+    replicas: 1
+
+    # Remote Write to VictoriaMetrics
+    # remoteWrite:
+    #   - url: "http://victoriametrics.monitoring:8428/api/v1/push"
+    #     queueConfig:
+    #       maxSamplesPerSend: 10000
+    #       maxShards: 200
+    #       capacity: 25000
+
+    # Custom / Annotation Scrape Configs
+
+    additionalScrapeConfigs:
+      # Annotation: Pods (prometheus.io/scrape: "true")
+      - job_name: "kubernetes-pods"
+        kubernetes_sd_configs:
+          - role: pod
+        relabel_configs:
+          - source_labels:
+              [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+            action: keep
+            regex: true
+          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+            action: replace
+            target_label: __metrics_path__
+            regex: (.+)
+          - source_labels:
+              [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
+            action: replace
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: $1:$2
+            target_label: __address__
+          - action: labelmap
+            regex: __meta_kubernetes_pod_label_(.+)
+          - source_labels: [__meta_kubernetes_namespace]
+            action: replace
+            target_label: kubernetes_namespace
+          - source_labels: [__meta_kubernetes_pod_name]
+            action: replace
+            target_label: kubernetes_pod_name
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            action: replace
+            target_label: kubernetes_node_name # or "node" / "node_name"
+          - source_labels: [__meta_kubernetes_pod_host_ip]
+            action: replace
+            target_label: kubernetes_host_ip # or "host_ip"
+
+      # Annotation: Services & EndpointSlices (prometheus.io/scrape: "true")
+      - job_name: "kubernetes-service-endpoints"
+        kubernetes_sd_configs:
+          - role: endpointslice
+        relabel_configs:
+          - source_labels:
+              [__meta_kubernetes_service_annotation_prometheus_io_scrape]
+            action: keep
+            regex: true
+          - source_labels:
+              [__meta_kubernetes_service_annotation_prometheus_io_scheme]
+            action: replace
+            target_label: __scheme__
+            regex: (https?)
+          - source_labels:
+              [__meta_kubernetes_service_annotation_prometheus_io_path]
+            action: replace
+            target_label: __metrics_path__
+            regex: (.+)
+          - source_labels:
+              [
+                __address__,
+                __meta_kubernetes_service_annotation_prometheus_io_port,
+              ]
+            action: replace
+            target_label: __address__
+            regex: ([^:]+)(?::\d+)?;(\d+)
+            replacement: $1:$2
+          - action: labelmap
+            regex: __meta_kubernetes_service_label_(.+)
+          - source_labels: [__meta_kubernetes_namespace]
+            action: replace
+            target_label: kubernetes_namespace
+          - source_labels: [__meta_kubernetes_service_name]
+            action: replace
+            target_label: kubernetes_name
+
+defaultRules:
+  create: false
+
+crds:
+  enabled: true
+
+alertmanager:
+  enabled: true
+
+grafana:
+  enabled: true
+
+nodeExporter:
+  enabled: true
+
+prometheus-node-exporter:
+  fullnameOverride: "prometheus-node-exporter"
+  tolerations:
+    - operator: Exists
+  prometheus:
+    monitor:
+      enabled: true
+      relabelings:
+        # Extract the node name from Kubernetes pod/endpoint metadata
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: node
+          action: replace
+        # Optional: Replace the 'instance' label with node name instead of Pod IP
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: instance
+          action: replace
+
+kubeStateMetrics:
+  enabled: true
+
+kube-state-metrics:
+  fullnameOverride: "kube-state-metrics"
+  metricLabelsAllowlist:
+    - nodes=[topology.kubernetes.io/zone]
+  prometheus:
+    monitor:
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: node_name
+        - sourceLabels: [__meta_kubernetes_pod_host_ip]
+          targetLabel: host_ip
