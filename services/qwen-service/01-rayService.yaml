@@ -2,6 +2,7 @@ apiVersion: ray.io/v1
 kind: RayService
 metadata:
   name: qwen-service
+  namespace: ray-system
 spec:
   serveConfigV2: |
     applications:
@@ -17,7 +18,7 @@ spec:
           - name: qwen_vllm_deployment
             num_replicas: 1
             ray_actor_options:
-              num_cpus: 4
+              num_cpus: 2
               num_gpus: 0
   rayClusterConfig:
     rayVersion: "2.44.1"
@@ -45,12 +46,12 @@ spec:
                 - name: PIP_EXTRA_INDEX_URL
                   value: "https://download.pytorch.org/whl/cpu"
               resources:
+                requests:
+                  cpu: "1"
+                  memory: "2Gi"
                 limits:
                   cpu: "2"
-                  memory: "4Gi"
-                requests:
-                  cpu: "2"
-                  memory: "4Gi"
+                  memory: "3Gi"
               volumeMounts:
                 - name: code-volume
                   mountPath: /app
@@ -77,16 +78,16 @@ spec:
                   - name: VLLM_TARGET_DEVICE
                     value: "cpu"
                   - name: VLLM_CPU_KVCACHE_SPACE
-                    value: "2"
+                    value: "1"
                   - name: VLLM_CPU_OMP_THREADS_BIND
                     value: "nobind"
                 resources:
-                  limits:
-                    cpu: "4"
-                    memory: "8Gi"
                   requests:
                     cpu: "2"
-                    memory: "4Gi"
+                    memory: "5Gi"
+                  limits:
+                    cpu: "3"
+                    memory: "6Gi"
                 volumeMounts:
                   - name: code-volume
                     mountPath: /app

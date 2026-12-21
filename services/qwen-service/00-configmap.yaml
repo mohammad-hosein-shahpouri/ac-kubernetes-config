@@ -1,126 +1,126 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: qwen-serve-code
-  namespace: ray-system
+    name: qwen-serve-code
+    namespace: ray-system
 data:
-  serve_qwen.py: |
-    import time
-    import uuid
-    from typing import List, Optional
+    serve_qwen.py: |
+        import time
+        import uuid
+        from typing import List, Optional
 
-    from fastapi import FastAPI
-    from pydantic import BaseModel, Field
-    from ray import serve
-    from vllm import AsyncEngineArgs, AsyncLLMEngine, SamplingParams
+        from fastapi import FastAPI
+        from pydantic import BaseModel, Field
+        from ray import serve
+        from vllm import AsyncEngineArgs, AsyncLLMEngine, SamplingParams
 
-    MODEL_ID = "Qwen/Qwen2.5-0.5B-Instruct"
+        MODEL_ID = "Qwen/Qwen2.5-0.5B-Instruct"
 
-    app = FastAPI(title="Qwen2.5-0.5B-Instruct Ray Serve + vLLM (CPU)")
-
-
-    # --- Request / Response Schemas ---
-
-    class GenerateRequest(BaseModel):
-        prompt: str
-        max_new_tokens: int = Field(default=64, ge=1, le=64)
+        app = FastAPI(title="Qwen2.5-0.5B-Instruct Ray Serve + vLLM (CPU)")
 
 
-    class GenerateResponse(BaseModel):
-        text: str
+        # --- Request / Response Schemas ---
+
+        class GenerateRequest(BaseModel):
+            prompt: str
+            max_new_tokens: int = Field(default=64, ge=1, le=64)
 
 
-    class ChatMessage(BaseModel):
-        role: str
-        content: str
+        class GenerateResponse(BaseModel):
+            text: str
 
 
-    class ChatCompletionRequest(BaseModel):
-        model: str = MODEL_ID
-        messages: List[ChatMessage]
-        max_tokens: Optional[int] = 64
-        temperature: Optional[float] = 0.7
-        top_p: Optional[float] = 1.0
+        class ChatMessage(BaseModel):
+            role: str
+            content: str
 
 
-    class CompletionRequest(BaseModel):
-        model: str = MODEL_ID
-        prompt: str
-        max_tokens: Optional[int] = 64
-        temperature: Optional[float] = 0.7
-        top_p: Optional[float] = 1.0
+        class ChatCompletionRequest(BaseModel):
+            model: str = MODEL_ID
+            messages: List[ChatMessage]
+            max_tokens: Optional[int] = 64
+            temperature: Optional[float] = 0.7
+            top_p: Optional[float] = 1.0
 
 
-    # --- Ray Serve Deployment (Single Replica, CPU-Only) ---
+        class CompletionRequest(BaseModel):
+            model: str = MODEL_ID
+            prompt: str
+            max_tokens: Optional[int] = 64
+            temperature: Optional[float] = 0.7
+            top_p: Optional[float] = 1.0
 
-    @serve.deployment(
-        name="qwen_vllm_deployment",
-        num_replicas=1,
-        ray_actor_options={"num_cpus": 4, "num_gpus": 0},
-    )
-    @serve.ingress(app)
-    class QwenVLLMDeployment:
-        def __init__(self):
-            engine_args = AsyncEngineArgs(
-                model=MODEL_ID,
-                trust_remote_code=True,
-                dtype="bfloat16",       # Change to "float32" if your CPU lacks AVX-512/BF16
-                max_model_len=2048,
-                enforce_eager=True,
-            )
-            self.engine = AsyncLLMEngine.from_engine_args(engine_args)
 
-        async def _run_vllm(self, prompt: str, sampling_params: SamplingParams):
-            request_id = f"req-{uuid.uuid4().hex}"
-            final_output = None
-            async for output in self.engine.generate(prompt, sampling_params, request_id):
-                final_output = output
-            return final_output
+        # --- Ray Serve Deployment (Single Replica, CPU-Only) ---
 
-        # 1. Custom /generate endpoint
-        @app.post("/generate", response_model=GenerateResponse)
-        async def generate(self, req: GenerateRequest):
-            sampling_params = SamplingParams(
-                max_tokens=req.max_new_tokens,
-                temperature=0.7,
-            )
-            output = await self._run_vllm(req.prompt, sampling_params)
-            return GenerateResponse(text=output.outputs[0].text)
+        @serve.deployment(
+            name="qwen_vllm_deployment",
+            num_replicas=1,
+            ray_actor_options={"num_cpus": 2, "num_gpus": 0},
+        )
+        @serve.ingress(app)
+        class QwenVLLMDeployment:
+            def __init__(self):
+                engine_args = AsyncEngineArgs(
+                    model=MODEL_ID,
+                    trust_remote_code=True,
+                    dtype="bfloat16",       # Change to "float32" if your CPU lacks AVX-512/BF16
+                    max_model_len=2048,
+                    enforce_eager=True,
+                )
+                self.engine = AsyncLLMEngine.from_engine_args(engine_args)
 
-        # 2. OpenAI-compatible: List Models
-        @app.get("/v1/models")
-        async def list_models(self):
-            return {
-                "object": "list",
-                "data": [
-                    {
-                        "id": MODEL_ID,
-                        "object": "model",
-                        "created": int(time.time()),
-                        "owned_by": "qwen",
-                    }
-                ],
-            }
+            async def _run_vllm(self, prompt: str, sampling_params: SamplingParams):
+                request_id = f"req-{uuid.uuid4().hex}"
+                final_output = None
+                async for output in self.engine.generate(prompt, sampling_params, request_id):
+                    final_output = output
+                return final_output
 
-        # 3. OpenAI-compatible: Text Completions
-        @app.post("/v1/completions")
-        async def completions(self, req: CompletionRequest):
-            sampling_params = SamplingParams(
-                max_tokens=req.max_tokens,
-                temperature=req.temperature,
-                top_p=req.top_p,
-            )
-            output = await self._run_vllm(req.prompt, sampling_params)
-            choice = output.outputs[0]
-            prompt_tokens = len(output.prompt_token_ids)
-            completion_tokens = len(choice.token_ids)
+            # 1. Custom /generate endpoint
+            @app.post("/generate", response_model=GenerateResponse)
+            async def generate(self, req: GenerateRequest):
+                sampling_params = SamplingParams(
+                    max_tokens=req.max_new_tokens,
+                    temperature=0.7,
+                )
+                output = await self._run_vllm(req.prompt, sampling_params)
+                return GenerateResponse(text=output.outputs[0].text)
 
-            return {
-                "id": f"cmpl-{uuid.uuid4().hex}",
-                "object": "text_completion",
-                "created": int(time.time()),
-                "model": req.model,
-                "choices": [
-                    {
-                        "index": 0,
-                        "text": choice.
+            # 2. OpenAI-compatible: List Models
+            @app.get("/v1/models")
+            async def list_models(self):
+                return {
+                    "object": "list",
+                    "data": [
+                        {
+                            "id": MODEL_ID,
+                            "object": "model",
+                            "created": int(time.time()),
+                            "owned_by": "qwen",
+                        }
+                    ],
+                }
+
+            # 3. OpenAI-compatible: Text Completions
+            @app.post("/v1/completions")
+            async def completions(self, req: CompletionRequest):
+                sampling_params = SamplingParams(
+                    max_tokens=req.max_tokens,
+                    temperature=req.temperature,
+                    top_p=req.top_p,
+                )
+                output = await self._run_vllm(req.prompt, sampling_params)
+                choice = output.outputs[0]
+                prompt_tokens = len(output.prompt_token_ids)
+                completion_tokens = len(choice.token_ids)
+
+                return {
+                    "id": f"cmpl-{uuid.uuid4().hex}",
+                    "object": "text_completion",
+                    "created": int(time.time()),
+                    "model": req.model,
+                    "choices": [
+                        {
+                            "index": 0,
+                            "text": choice.
