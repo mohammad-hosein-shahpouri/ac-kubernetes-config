@@ -9,11 +9,6 @@ spec:
       - name: qwen-app
         route_prefix: /
         import_path: serve_qwen:entrypoint
-        runtime_env:
-          pip:
-            - "https://github.com/vllm-project/vllm/releases/download/v0.17.0/vllm-0.17.0-cp38-abi3-manylinux_2_31_x86_64.whl"
-            - fastapi
-            - pydantic
         deployments:
           - name: qwen_vllm_deployment
             num_replicas: 1
@@ -25,9 +20,33 @@ spec:
     headGroupSpec:
       rayStartParams:
         dashboard-host: "0.0.0.0"
-        num-cpus: "0"
+        num-cpus: "4"
       template:
         spec:
+          nodeSelector:
+            kubernetes.io/hostname: worker1
+          initContainers:
+            - name: install-deps
+              image: rayproject/ray:2.44.1-py311-cpu
+              command:
+                - bash
+                - -c
+                - |
+                  pip install --no-cache-dir \
+                    --target=/opt/deps \
+                    --extra-index-url https://download.pytorch.org/whl/cpu \
+                    "https://github.com/vllm-project/vllm/releases/download/v0.17.1/vllm-0.17.1+cpu-cp38-abi3-manylinux_2_35_x86_64.whl" \
+                    fastapi pydantic
+              resources:
+                requests:
+                  cpu: "2"
+                  memory: "4Gi"
+                limits:
+                  cpu: "5"
+                  memory: "10Gi"
+              volumeMounts:
+                - name: deps-volume
+                  mountPath: /opt/deps
           containers:
             - name: ray-head
               image: rayproject/ray:2.44.1-py311-cpu
@@ -42,56 +61,29 @@ spec:
                   name: serve
               env:
                 - name: PYTHONPATH
-                  value: "/app"
-                - name: PIP_EXTRA_INDEX_URL
-                  value: "https://download.pytorch.org/whl/cpu"
+                  value: "/app:/opt/deps"
+                - name: VLLM_TARGET_DEVICE
+                  value: "cpu"
+                - name: VLLM_CPU_KVCACHE_SPACE
+                  value: "2"
+                - name: VLLM_CPU_OMP_THREADS_BIND
+                  value: "nobind"
               resources:
                 requests:
-                  cpu: "1"
-                  memory: "2Gi"
+                  cpu: "3"
+                  memory: "6Gi"
                 limits:
-                  cpu: "2"
-                  memory: "3Gi"
+                  cpu: "5"
+                  memory: "12Gi"
               volumeMounts:
                 - name: code-volume
                   mountPath: /app
+                - name: deps-volume
+                  mountPath: /opt/deps
           volumes:
             - name: code-volume
               configMap:
                 name: qwen-serve-code
-    workerGroupSpecs:
-      - replicas: 1
-        minReplicas: 1
-        maxReplicas: 1
-        groupName: cpu-group
-        rayStartParams: {}
-        template:
-          spec:
-            containers:
-              - name: ray-worker
-                image: rayproject/ray:2.44.1-py311-cpu
-                env:
-                  - name: PYTHONPATH
-                    value: "/app"
-                  - name: PIP_EXTRA_INDEX_URL
-                    value: "https://download.pytorch.org/whl/cpu"
-                  - name: VLLM_TARGET_DEVICE
-                    value: "cpu"
-                  - name: VLLM_CPU_KVCACHE_SPACE
-                    value: "1"
-                  - name: VLLM_CPU_OMP_THREADS_BIND
-                    value: "nobind"
-                resources:
-                  requests:
-                    cpu: "2"
-                    memory: "5Gi"
-                  limits:
-                    cpu: "3"
-                    memory: "6Gi"
-                volumeMounts:
-                  - name: code-volume
-                    mountPath: /app
-            volumes:
-              - name: code-volume
-                configMap:
-                  name: qwen-serve-code
+            - name: deps-volume
+              emptyDir: {}
+    workerGroupSpecs: []
