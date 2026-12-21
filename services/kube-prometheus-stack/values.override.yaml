@@ -145,6 +145,11 @@ alertmanager:
 
 grafana:
   enabled: true
+  service:
+    annotations:
+      lbipam.cilium.io/ips: 172.16.2.114
+      lbipam.cilium.io/sharing-key: "zgZpYmjS0wfx"
+    type: LoadBalancer
 
 nodeExporter:
   enabled: true
