@@ -12,6 +12,30 @@ spec:
     - allowedRoutes:
         namespaces:
           from: Same
-      name: http
-      port: 80
+      name: client
+      port: 10001
+      protocol: HTTP
+    - allowedRoutes:
+        namespaces:
+          from: Same
+      name: dashboard
+      port: 8265
+      protocol: HTTP
+    - allowedRoutes:
+        namespaces:
+          from: Same
+      name: gcs-server
+      port: 6379
+      protocol: HTTP
+    - allowedRoutes:
+        namespaces:
+          from: Same
+      name: metrics
+      port: 8080
+      protocol: HTTP
+    - allowedRoutes:
+        namespaces:
+          from: Same
+      name: serve
+      port: 8000
       protocol: HTTP

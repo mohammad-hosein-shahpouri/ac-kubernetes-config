@@ -18,35 +18,55 @@ spec:
           name: ray-cluster-kuberay-head-svc
           port: 10001
           weight: 1
+      matches:
+        - headers:
+            - name: host
+              type: Exact
+              value: 172.16.2.45:10001
     - backendRefs:
         - group: ""
           kind: Service
           name: ray-cluster-kuberay-head-svc
           port: 8265
           weight: 1
+      matches:
+        - headers:
+            - name: host
+              type: Exact
+              value: 172.16.2.45:8265
     - backendRefs:
         - group: ""
           kind: Service
           name: ray-cluster-kuberay-head-svc
           port: 6379
           weight: 1
+      matches:
+        - headers:
+            - name: host
+              type: Exact
+              value: 172.16.2.45:6379
     - backendRefs:
         - group: ""
           kind: Service
           name: ray-cluster-kuberay-head-svc
           port: 8080
           weight: 1
+      matches:
+        - headers:
+            - name: host
+              type: Exact
+              value: 172.16.2.45:8080
     - backendRefs:
         - group: ""
           kind: Service
           name: ray-cluster-kuberay-head-svc
           port: 8000
           weight: 1
-      # matches:
-      #   - headers:
-      #       - name: host
-      #         type: Exact
-      #         value: 172.16.2.45:7070
+      matches:
+        - headers:
+            - name: host
+              type: Exact
+              value: 172.16.2.45:8000
       #     path:
       #       type: PathPrefix
       #       value: /
