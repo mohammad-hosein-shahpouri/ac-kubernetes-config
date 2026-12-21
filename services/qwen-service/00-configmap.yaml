@@ -56,7 +56,7 @@ data:
         @serve.deployment(
             name="qwen_vllm_deployment",
             num_replicas=1,
-            ray_actor_options={"num_cpus": 2, "num_gpus": 0},
+            ray_actor_options={"num_cpus": 4, "num_gpus": 0},
         )
         @serve.ingress(app)
         class QwenVLLMDeployment:
