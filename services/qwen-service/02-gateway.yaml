@@ -1,0 +1,41 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: ray-gateway
+  namespace: ray-system
+spec:
+  gatewayClassName: envoyproxy
+  infrastructure:
+    annotations:
+      io.cilium/lb-ipam-ips: 172.16.2.45
+  listeners:
+    - allowedRoutes:
+        namespaces:
+          from: Same
+      name: client
+      port: 10001
+      protocol: HTTP
+    - allowedRoutes:
+        namespaces:
+          from: Same
+      name: dashboard
+      port: 8265
+      protocol: HTTP
+    - allowedRoutes:
+        namespaces:
+          from: Same
+      name: gcs-server
+      port: 6379
+      protocol: HTTP
+    - allowedRoutes:
+        namespaces:
+          from: Same
+      name: metrics
+      port: 8080
+      protocol: HTTP
+    - allowedRoutes:
+        namespaces:
+          from: Same
+      name: serve
+      port: 8000
+      protocol: HTTP
