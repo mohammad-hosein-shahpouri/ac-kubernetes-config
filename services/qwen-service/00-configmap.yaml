@@ -5,29 +5,25 @@ metadata:
     namespace: ray-system
 data:
     serve_qwen.py: |
+        import json
         import time
         import uuid
-        from typing import List, Optional, Union
+        from typing import List, Union
 
-        from fastapi import FastAPI
-        from pydantic import BaseModel, Field
+        from pydantic import BaseModel, Field, ValidationError
         from ray import serve
+        from starlette.requests import Request
+        from starlette.responses import JSONResponse
         from transformers import AutoTokenizer
         from vllm import AsyncEngineArgs, AsyncLLMEngine, SamplingParams
 
         MODEL_ID = "Qwen/Qwen2.5-0.5B-Instruct"
-
-        app = FastAPI(title="Qwen2.5-0.5B-Instruct vLLM Serve")
 
 
         class GenerateRequest(BaseModel):
             prompt: str
             max_new_tokens: int = Field(default=64, ge=1, le=64)
             temperature: float = Field(default=0.7, ge=0.0, le=2.0)
-
-
-        class GenerateResponse(BaseModel):
-            text: str
 
 
         class CompletionRequest(BaseModel):
@@ -56,7 +52,6 @@ data:
             num_replicas=1,
             ray_actor_options={"num_cpus": 4, "num_gpus": 0},
         )
-        @serve.ingress(app)
         class QwenVLLMDeployment:
             def __init__(self):
                 self.tokenizer = AutoTokenizer.from_pretrained(MODEL_ID)
@@ -77,100 +72,130 @@ data:
                     final_output = request_output
                 return final_output
 
-            @app.post("/generate", response_model=GenerateResponse)
-            async def generate(self, req: GenerateRequest):
-                sampling_params = SamplingParams(
-                    max_tokens=req.max_new_tokens,
-                    temperature=req.temperature,
-                )
-                output = await self._run_vllm(req.prompt, sampling_params)
-                return GenerateResponse(text=output.outputs[0].text)
+            async def _parse_body(self, request: Request, schema):
+                try:
+                    body = await request.json()
+                except Exception:
+                    return None, JSONResponse({"detail": "Invalid JSON body"}, status_code=400)
+                try:
+                    return schema.model_validate(body), None
+                except ValidationError as exc:
+                    return None, JSONResponse(
+                        {"detail": json.loads(exc.json())}, status_code=422
+                    )
 
-            @app.get("/v1/models")
-            async def list_models(self):
-                return {
-                    "object": "list",
-                    "data": [
+            async def __call__(self, request: Request):
+                path = request.url.path.rstrip("/") or "/"
+                method = request.method.upper()
+
+                if method == "GET" and path in ("/", "/health"):
+                    return JSONResponse({"status": "ok", "model": MODEL_ID})
+
+                if method == "GET" and path == "/v1/models":
+                    return JSONResponse(
                         {
-                            "id": MODEL_ID,
-                            "object": "model",
+                            "object": "list",
+                            "data": [
+                                {
+                                    "id": MODEL_ID,
+                                    "object": "model",
+                                    "created": int(time.time()),
+                                    "owned_by": "qwen",
+                                }
+                            ],
+                        }
+                    )
+
+                if method == "POST" and path == "/generate":
+                    req, err = await self._parse_body(request, GenerateRequest)
+                    if err:
+                        return err
+                    sampling_params = SamplingParams(
+                        max_tokens=req.max_new_tokens,
+                        temperature=req.temperature,
+                    )
+                    output = await self._run_vllm(req.prompt, sampling_params)
+                    return JSONResponse({"text": output.outputs[0].text})
+
+                if method == "POST" and path == "/v1/completions":
+                    req, err = await self._parse_body(request, CompletionRequest)
+                    if err:
+                        return err
+                    prompt_text = req.prompt[0] if isinstance(req.prompt, list) else req.prompt
+                    sampling_params = SamplingParams(
+                        max_tokens=req.max_tokens,
+                        temperature=req.temperature,
+                        top_p=req.top_p,
+                    )
+                    output = await self._run_vllm(prompt_text, sampling_params)
+                    choice = output.outputs[0]
+                    prompt_tokens = len(output.prompt_token_ids or [])
+                    completion_tokens = len(choice.token_ids)
+                    return JSONResponse(
+                        {
+                            "id": f"cmpl-{uuid.uuid4().hex}",
+                            "object": "text_completion",
                             "created": int(time.time()),
-                            "owned_by": "qwen",
-                        }
-                    ],
-                }
-
-            @app.post("/v1/completions")
-            async def completions(self, req: CompletionRequest):
-                prompt_text = req.prompt[0] if isinstance(req.prompt, list) else req.prompt
-                sampling_params = SamplingParams(
-                    max_tokens=req.max_tokens,
-                    temperature=req.temperature,
-                    top_p=req.top_p,
-                )
-                output = await self._run_vllm(prompt_text, sampling_params)
-                choice = output.outputs[0]
-                prompt_tokens = len(output.prompt_token_ids or [])
-                completion_tokens = len(choice.token_ids)
-
-                return {
-                    "id": f"cmpl-{uuid.uuid4().hex}",
-                    "object": "text_completion",
-                    "created": int(time.time()),
-                    "model": req.model,
-                    "choices": [
-                        {
-                            "index": 0,
-                            "text": choice.text,
-                            "logprobs": None,
-                            "finish_reason": choice.finish_reason,
-                        }
-                    ],
-                    "usage": {
-                        "prompt_tokens": prompt_tokens,
-                        "completion_tokens": completion_tokens,
-                        "total_tokens": prompt_tokens + completion_tokens,
-                    },
-                }
-
-            @app.post("/v1/chat/completions")
-            async def chat_completions(self, req: ChatCompletionRequest):
-                formatted_prompt = self.tokenizer.apply_chat_template(
-                    [m.model_dump() for m in req.messages],
-                    tokenize=False,
-                    add_generation_prompt=True,
-                )
-                sampling_params = SamplingParams(
-                    max_tokens=req.max_tokens,
-                    temperature=req.temperature,
-                    top_p=req.top_p,
-                )
-                output = await self._run_vllm(formatted_prompt, sampling_params)
-                choice = output.outputs[0]
-                prompt_tokens = len(output.prompt_token_ids or [])
-                completion_tokens = len(choice.token_ids)
-
-                return {
-                    "id": f"chatcmpl-{uuid.uuid4().hex}",
-                    "object": "chat.completion",
-                    "created": int(time.time()),
-                    "model": req.model,
-                    "choices": [
-                        {
-                            "index": 0,
-                            "message": {
-                                "role": "assistant",
-                                "content": choice.text,
+                            "model": req.model,
+                            "choices": [
+                                {
+                                    "index": 0,
+                                    "text": choice.text,
+                                    "logprobs": None,
+                                    "finish_reason": choice.finish_reason,
+                                }
+                            ],
+                            "usage": {
+                                "prompt_tokens": prompt_tokens,
+                                "completion_tokens": completion_tokens,
+                                "total_tokens": prompt_tokens + completion_tokens,
                             },
-                            "finish_reason": choice.finish_reason,
                         }
-                    ],
-                    "usage": {
-                        "prompt_tokens": prompt_tokens,
-                        "completion_tokens": completion_tokens,
-                        "total_tokens": prompt_tokens + completion_tokens,
-                    },
-                }
+                    )
+
+                if method == "POST" and path == "/v1/chat/completions":
+                    req, err = await self._parse_body(request, ChatCompletionRequest)
+                    if err:
+                        return err
+                    formatted_prompt = self.tokenizer.apply_chat_template(
+                        [m.model_dump() for m in req.messages],
+                        tokenize=False,
+                        add_generation_prompt=True,
+                    )
+                    sampling_params = SamplingParams(
+                        max_tokens=req.max_tokens,
+                        temperature=req.temperature,
+                        top_p=req.top_p,
+                    )
+                    output = await self._run_vllm(formatted_prompt, sampling_params)
+                    choice = output.outputs[0]
+                    prompt_tokens = len(output.prompt_token_ids or [])
+                    completion_tokens = len(choice.token_ids)
+                    return JSONResponse(
+                        {
+                            "id": f"chatcmpl-{uuid.uuid4().hex}",
+                            "object": "chat.completion",
+                            "created": int(time.time()),
+                            "model": req.model,
+                            "choices": [
+                                {
+                                    "index": 0,
+                                    "message": {
+                                        "role": "assistant",
+                                        "content": choice.text,
+                                    },
+                                    "finish_reason": choice.finish_reason,
+                                }
+                            ],
+                            "usage": {
+                                "prompt_tokens": prompt_tokens,
+                                "completion_tokens": completion_tokens,
+                                "total_tokens": prompt_tokens + completion_tokens,
+                            },
+                        }
+                    )
+
+                return JSONResponse({"detail": "Not Found"}, status_code=404)
 
 
         entrypoint = QwenVLLMDeployment.bind()
