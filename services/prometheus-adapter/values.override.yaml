@@ -1,0 +1,88 @@
+# Url to access prometheus
+prometheus:
+  # Value is templated
+  url: http://kube-prometheus-stack-prometheus.monitoring.svc
+  port: 9090
+  path: ""
+
+metricsRelistInterval: 30s
+
+replicas: 1
+
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+  maxUnavailable: ~
+
+tolerations:
+  - key: node-role.kubernetes.io/control-plane
+    effect: NoSchedule
+
+affinity:
+  nodeAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      nodeSelectorTerms:
+        - matchExpressions:
+            - key: node-role.kubernetes.io/control-plane
+              operator: Exists
+  podAntiAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      - labelSelector:
+          matchExpressions:
+            - key: app.kubernetes.io/instance
+              operator: In
+              values:
+                - prometheus-adapter
+        topologyKey: "kubernetes.io/hostname"
+
+rules:
+  default: true
+
+  resource:
+    cpu:
+      containerLabel: "container"
+      containerQuery: |
+        sum by (<<.GroupBy>>) (
+          irate (
+              container_cpu_usage_seconds_total{<<.LabelMatchers>>,container!="",pod!=""}[2m]
+          )
+        )
+      # "nodeQuery": |
+      #   sum by (<<.GroupBy>>) (
+      #     irate(
+      #         node_cpu_usage_seconds_total{<<.LabelMatchers>>}[4m]
+      #     )
+      #   )
+      nodeQuery: |
+        1 - avg by (<<.GroupBy>>) (
+          rate(node_cpu_seconds_total{<<.LabelMatchers>>,mode="idle"}[2m])
+        )
+      resources:
+        overrides:
+          namespace:
+            resource: "namespace"
+          node:
+            resource: "node"
+          pod:
+            resource: "pod"
+    memory:
+      containerLabel: "container"
+      containerQuery: |
+        sum by (<<.GroupBy>>) (
+          container_memory_working_set_bytes{<<.LabelMatchers>>,container!="",pod!=""}
+        )
+      # "nodeQuery": |
+      #   sum by (<<.GroupBy>>) (
+      #     node_memory_working_set_bytes{<<.LabelMatchers>>}
+      #   )
+      nodeQuery: |
+        node_memory_MemTotal_bytes{<<.LabelMatchers>>} - node_memory_MemAvailable_bytes{<<.LabelMatchers>>}
+      resources:
+        overrides:
+          node:
+            resource: "node"
+          namespace:
+            resource: "namespace"
+          pod:
+            resource: "pod"
+    window: "5m"
