@@ -23,6 +23,9 @@ spec:
         num-cpus: "4"
       template:
         spec:
+          securityContext:
+            appArmorProfile:
+              type: Unconfined
           nodeSelector:
             kubernetes.io/hostname: worker1
           initContainers:
@@ -33,12 +36,17 @@ spec:
                 - -c
                 - |
                   set -e
+                  sudo apt-get update -qq
+                  cd /tmp
+                  apt-get download libnuma1
+                  dpkg-deb -x libnuma1_*.deb /opt/deps/syslib
+                  rm -f libnuma1_*.deb
                   pip install --no-cache-dir \
                     --target=/opt/deps \
                     --extra-index-url https://download.pytorch.org/whl/cpu \
                     "https://github.com/vllm-project/vllm/releases/download/v0.17.1/vllm-0.17.1+cpu-cp38-abi3-manylinux_2_35_x86_64.whl" \
-                    fastapi pydantic pandas pyarrow scipy
-                    PYTHONPATH="/opt/deps" python -c "import numpy, pandas, pyarrow, scipy, ray, ray.serve; from transformers import AutoTokenizer; from vllm import AsyncEngineArgs, AsyncLLMEngine, SamplingParams; print('OK:', numpy.__version__, scipy.__version__)"
+                    fastapi pydantic pandas pyarrow scipy "protobuf>=5.29.6,<7"
+                  LD_LIBRARY_PATH="/opt/deps/syslib/usr/lib/x86_64-linux-gnu" PYTHONPATH="/opt/deps" python -c "import numpy, pandas, pyarrow, scipy, ray, ray.serve, torch; from google.protobuf.descriptor import FieldDescriptor; assert hasattr(FieldDescriptor, 'label'); from transformers import AutoTokenizer; from vllm import AsyncEngineArgs, AsyncLLMEngine, SamplingParams; from vllm.platforms.cpu import CpuPlatform; CpuPlatform.import_kernels(); assert hasattr(torch.ops._C, 'rotary_embedding'); print('OK:', numpy.__version__, scipy.__version__)"
               resources:
                 requests:
                   cpu: "2"
@@ -64,6 +72,10 @@ spec:
               env:
                 - name: PYTHONPATH
                   value: "/app:/opt/deps"
+                - name: LD_LIBRARY_PATH
+                  value: "/opt/deps/syslib/usr/lib/x86_64-linux-gnu"
+                - name: TORCH_COMPILE_DISABLE
+                  value: "1"
                 - name: VLLM_TARGET_DEVICE
                   value: "cpu"
                 - name: VLLM_CPU_KVCACHE_SPACE
