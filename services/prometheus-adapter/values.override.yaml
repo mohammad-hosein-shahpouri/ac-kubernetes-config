@@ -1,8 +1,7 @@
-# Url to access prometheus
+# Url to access VictoriaMetrics (Prometheus-compatible query API)
 prometheus:
-  # Value is templated
-  url: http://kube-prometheus-stack-prometheus.monitoring.svc
-  port: 9090
+  url: http://vmsingle-victoriametrics.monitoring.svc
+  port: 8428
   path: ""
 
 metricsRelistInterval: 30s

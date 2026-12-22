@@ -1,0 +1,26 @@
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMAlert
+metadata:
+  name: victoriametrics
+  namespace: monitoring
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  replicaCount: 1
+  selectAllByDefault: true
+  evaluationInterval: "15s"
+  datasource:
+    url: "http://vmsingle-victoriametrics.monitoring.svc.cluster.local:8428"
+  remoteWrite:
+    url: "http://vmsingle-victoriametrics.monitoring.svc.cluster.local:8428"
+  remoteRead:
+    url: "http://vmsingle-victoriametrics.monitoring.svc.cluster.local:8428"
+  notifier:
+    url: "http://vmalertmanager-victoriametrics.monitoring.svc.cluster.local:9093"
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi

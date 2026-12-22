@@ -1,0 +1,46 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: victoriametrics
+  namespace: argocd
+spec:
+  project: arvancloud-challenge
+
+  sources:
+    - name: "helm-chart"
+      repoURL: https://victoriametrics.github.io/helm-charts/
+      chart: victoria-metrics-operator
+      helm:
+        namespace: monitoring
+        valueFiles:
+          - $values/services/victoriametrics/values.override.yaml
+      targetRevision: "0.69.0"
+    - name: "github-repo"
+      repoURL: https://github.com/mohammad-hosein-shahpouri/ac-kubernetes-config.git
+      targetRevision: develop
+      ref: values
+    - name: additional-resources
+      repoURL: https://github.com/mohammad-hosein-shahpouri/ac-kubernetes-config.git
+      targetRevision: develop
+      ref: additional-resources
+      path: services/victoriametrics/additional-resources
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

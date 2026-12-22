@@ -5,134 +5,12 @@ global:
 cleanPrometheusOperatorObjectNames: true
 
 prometheusOperator:
+  enabled: false
   fullnameOverride: "prometheus-operator"
 
 prometheus:
   fullnameOverride: "prometheus"
-  enabled: true
-  agentMode: false
-
-  service:
-    enabled: true
-    annotations:
-      lbipam.cilium.io/ips: 172.16.2.114
-      lbipam.cilium.io/sharing-key: "zgZpYmjS0wfx"
-    type: LoadBalancer
-
-  podDisruptionBudget:
-    enabled: true
-    minAvailable: 1
-
-  verticalPodAutoscaler:
-    enabled: false
-
-  serviceMonitor:
-    selfMonitor: true
-
-  prometheusSpec:
-    ## Interval between consecutive scrapes.
-    ## Defaults to 30s.
-    ## ref: https://github.com/prometheus-operator/prometheus-operator/blob/release-0.44/pkg/prometheus/promcfg.go#L180-L183
-    ##
-    scrapeInterval: "15s"
-    scrapeTimeout: "12s"
-
-    ## EnableAdminAPI enables Prometheus the administrative HTTP API which includes functionality such as deleting time series.
-    ## This is disabled by default.
-    ## ref: https://prometheus.io/docs/prometheus/latest/querying/api/#tsdb-admin-apis
-    ##
-    enableAdminAPI: true
-
-    enableFeatures:
-      - promql-experimental-functions
-      - auto-reload-config
-
-    additionalArgs:
-      - name: web.enable-otlp-receiver
-
-    replicas: 1
-
-    # Remote Write to VictoriaMetrics
-    # remoteWrite:
-    #   - url: "http://victoriametrics.monitoring:8428/api/v1/push"
-    #     queueConfig:
-    #       maxSamplesPerSend: 10000
-    #       maxShards: 200
-    #       capacity: 25000
-
-    # Custom / Annotation Scrape Configs
-
-    additionalScrapeConfigs:
-      # Annotation: Pods (prometheus.io/scrape: "true")
-      - job_name: "kubernetes-pods"
-        kubernetes_sd_configs:
-          - role: pod
-        relabel_configs:
-          - source_labels:
-              [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
-            action: keep
-            regex: true
-          - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
-            action: replace
-            target_label: __metrics_path__
-            regex: (.+)
-          - source_labels:
-              [__address__, __meta_kubernetes_pod_annotation_prometheus_io_port]
-            action: replace
-            regex: ([^:]+)(?::\d+)?;(\d+)
-            replacement: $1:$2
-            target_label: __address__
-          - action: labelmap
-            regex: __meta_kubernetes_pod_label_(.+)
-          - source_labels: [__meta_kubernetes_namespace]
-            action: replace
-            target_label: kubernetes_namespace
-          - source_labels: [__meta_kubernetes_pod_name]
-            action: replace
-            target_label: kubernetes_pod_name
-          - source_labels: [__meta_kubernetes_pod_node_name]
-            action: replace
-            target_label: kubernetes_node_name # or "node" / "node_name"
-          - source_labels: [__meta_kubernetes_pod_host_ip]
-            action: replace
-            target_label: kubernetes_host_ip # or "host_ip"
-
-      # Annotation: Services & EndpointSlices (prometheus.io/scrape: "true")
-      - job_name: "kubernetes-service-endpoints"
-        kubernetes_sd_configs:
-          - role: endpointslice
-        relabel_configs:
-          - source_labels:
-              [__meta_kubernetes_service_annotation_prometheus_io_scrape]
-            action: keep
-            regex: true
-          - source_labels:
-              [__meta_kubernetes_service_annotation_prometheus_io_scheme]
-            action: replace
-            target_label: __scheme__
-            regex: (https?)
-          - source_labels:
-              [__meta_kubernetes_service_annotation_prometheus_io_path]
-            action: replace
-            target_label: __metrics_path__
-            regex: (.+)
-          - source_labels:
-              [
-                __address__,
-                __meta_kubernetes_service_annotation_prometheus_io_port,
-              ]
-            action: replace
-            target_label: __address__
-            regex: ([^:]+)(?::\d+)?;(\d+)
-            replacement: $1:$2
-          - action: labelmap
-            regex: __meta_kubernetes_service_label_(.+)
-          - source_labels: [__meta_kubernetes_namespace]
-            action: replace
-            target_label: kubernetes_namespace
-          - source_labels: [__meta_kubernetes_service_name]
-            action: replace
-            target_label: kubernetes_name
+  enabled: false
 
 defaultRules:
   create: false
@@ -141,7 +19,65 @@ crds:
   enabled: true
 
 alertmanager:
-  enabled: true
+  enabled: false
+
+# Point control-plane ServiceMonitors to VMAgent's ServiceAccount token Secret
+# instead of the disabled Prometheus Secret.
+kubeApiServer:
+  serviceMonitor:
+    authorization:
+      type: Bearer
+      credentials:
+        name: vmagent-victoriametrics-token
+        key: token
+
+kubelet:
+  serviceMonitor:
+    authorization:
+      type: Bearer
+      credentials:
+        name: vmagent-victoriametrics-token
+        key: token
+
+kubeControllerManager:
+  serviceMonitor:
+    authorization:
+      type: Bearer
+      credentials:
+        name: vmagent-victoriametrics-token
+        key: token
+
+coreDns:
+  serviceMonitor:
+    authorization:
+      type: Bearer
+      credentials:
+        name: vmagent-victoriametrics-token
+        key: token
+
+kubeEtcd:
+  serviceMonitor:
+    authorization:
+      type: Bearer
+      credentials:
+        name: vmagent-victoriametrics-token
+        key: token
+
+kubeScheduler:
+  serviceMonitor:
+    authorization:
+      type: Bearer
+      credentials:
+        name: vmagent-victoriametrics-token
+        key: token
+
+kubeProxy:
+  serviceMonitor:
+    authorization:
+      type: Bearer
+      credentials:
+        name: vmagent-victoriametrics-token
+        key: token
 
 grafana:
   enabled: true
@@ -150,6 +86,17 @@ grafana:
       lbipam.cilium.io/ips: 172.16.2.114
       lbipam.cilium.io/sharing-key: "zgZpYmjS0wfx"
     type: LoadBalancer
+  sidecar:
+    datasources:
+      defaultDatasourceEnabled: true
+      isDefaultDatasource: true
+      name: VictoriaMetrics
+      uid: prometheus
+      url: http://vmsingle-victoriametrics.monitoring.svc.cluster.local:8428
+      defaultDatasourceScrapeInterval: 15s
+      alertmanager:
+        enabled: true
+        url: http://vmalertmanager-victoriametrics.monitoring.svc.cluster.local:9093
 
 nodeExporter:
   enabled: true

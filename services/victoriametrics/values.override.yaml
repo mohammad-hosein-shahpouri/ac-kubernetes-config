@@ -1,0 +1,34 @@
+crds:
+  enabled: true
+  plain: false
+
+replicaCount: 1
+
+operator:
+  # Keep Prometheus Operator CRD converter enabled so PodMonitor, ServiceMonitor,
+  # PrometheusRule, Probe, and ScrapeConfig are automatically translated to VM CRDs.
+  disable_prometheus_converter: false
+  # Add Argo CD ignore annotations to converted resources to avoid OutOfSync drift.
+  prometheus_converter_add_argocd_ignore_annotations: true
+  # Garbage-collect converted VM resources when the source PodMonitor/ServiceMonitor is deleted.
+  enable_converter_ownership: true
+
+# Watch all namespaces for PodMonitor and VictoriaMetrics resources.
+watchNamespaces: []
+
+# Disable webhook TLS auto-generation to avoid Argo CD OutOfSync loops without cert-manager
+# and prevent webhook bootstrap races with wave-1 VMSingle/VMAgent resources.
+admissionWebhooks:
+  enabled: false
+
+serviceMonitor:
+  enabled: true
+  vm: true
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
