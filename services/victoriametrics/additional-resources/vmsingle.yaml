@@ -20,15 +20,13 @@ spec:
         lbipam.cilium.io/sharing-key: "zgZpYmjS0wfx"
     spec:
       type: LoadBalancer
-  PersistentVolumeClaimSpec:
-    volumeClaimTemplate:
-      spec:
-        storageClassName: openebs-lvm
-        accessModes:
-          - ReadWriteOnce
-        resources:
-          requests:
-            storage: 20Gi
+  storage:
+    storageClassName: openebs-lvm
+    accessModes:
+      - ReadWriteOnce
+    resources:
+      requests:
+        storage: 20Gi
   resources:
     requests:
       cpu: 250m
