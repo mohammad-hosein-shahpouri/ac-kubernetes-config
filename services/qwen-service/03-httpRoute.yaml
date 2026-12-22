@@ -14,18 +14,7 @@ spec:
     - backendRefs:
         - group: ""
           kind: Service
-          name: qwen-head-static
-          port: 10001
-          weight: 1
-      matches:
-        - headers:
-            - name: host
-              type: Exact
-              value: 172.16.2.45:10001
-    - backendRefs:
-        - group: ""
-          kind: Service
-          name: qwen-head-static
+          name: qwen-service-head-svc
           port: 8265
           weight: 1
       matches:
@@ -36,18 +25,7 @@ spec:
     - backendRefs:
         - group: ""
           kind: Service
-          name: qwen-head-static
-          port: 6379
-          weight: 1
-      matches:
-        - headers:
-            - name: host
-              type: Exact
-              value: 172.16.2.45:6379
-    - backendRefs:
-        - group: ""
-          kind: Service
-          name: qwen-head-static
+          name: qwen-service-head-svc
           port: 8080
           weight: 1
       matches:
@@ -58,7 +36,7 @@ spec:
     - backendRefs:
         - group: ""
           kind: Service
-          name: qwen-head-static
+          name: qwen-service-serve-svc
           port: 8000
           weight: 1
       matches:
