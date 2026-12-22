@@ -7,6 +7,10 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
 spec:
   replicaCount: 1
+  # Bypass Ubuntu 26.04 / containerd AppArmor stacked profile denial on SelfSIGHUP (/-/reload).
+  securityContext:
+    appArmorProfile:
+      type: Unconfined
   # Automatically discover all VMPodScrape (including converted PodMonitors),
   # VMServiceScrape, VMProbe, VMNodeScrape, VMStaticScrape, and VMScrapeConfig resources.
   selectAllByDefault: true
