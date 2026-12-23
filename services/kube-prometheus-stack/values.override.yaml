@@ -81,6 +81,14 @@ kubeProxy:
 
 grafana:
   enabled: true
+  deploymentStrategy:
+    type: Recreate
+  persistence:
+    enabled: true
+    storageClassName: openebs-lvm
+    accessModes:
+      - ReadWriteOnce
+    size: 5Gi
   grafana.ini:
     security:
       allow_embedding: true
