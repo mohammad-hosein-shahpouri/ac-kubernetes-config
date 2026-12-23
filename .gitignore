@@ -59,6 +59,7 @@ helm-output/
 *.swo
 *~
 tmp/
+**/dashboards
 
 # IDE & editor files
 .vscode/
