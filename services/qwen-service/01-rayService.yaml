@@ -30,7 +30,7 @@ spec:
             kubernetes.io/hostname: worker1
           containers:
             - name: ray-head
-              image: ghcr.io/mohammad-hosein-shahpouri/ac-serve-api:v0.1.0
+              image: ghcr.io/mohammad-hosein-shahpouri/ac-serve-api:v0.1.1
               imagePullPolicy: Always
               ports:
                 - containerPort: 6379
@@ -52,7 +52,7 @@ spec:
                   value: "nobind"
               resources:
                 requests:
-                  cpu: "3"
+                  cpu: "2"
                   memory: "6Gi"
                 limits:
                   cpu: "5"
