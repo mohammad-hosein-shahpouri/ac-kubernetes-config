@@ -1,0 +1,20 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: qwen-service
+  namespace: ray-system
+spec:
+  endpoints:
+    - honorLabels: true
+      path: /metrics
+      port: metrics
+      scheme: http
+  namespaceSelector:
+    matchNames:
+      - ray-system
+  selector:
+    matchLabels:
+      ray.io/identifier: qwen-service-head
+      ray.io/node-type: head
+      ray.io/originated-from-cr-name: qwen-service
+      ray.io/originated-from-crd: RayService
