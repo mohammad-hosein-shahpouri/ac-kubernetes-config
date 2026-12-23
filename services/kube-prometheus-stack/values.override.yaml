@@ -81,6 +81,12 @@ kubeProxy:
 
 grafana:
   enabled: true
+  grafana.ini:
+    security:
+      allow_embedding: true
+    auth.anonymous:
+      enabled: true
+      org_role: Viewer
   service:
     annotations:
       lbipam.cilium.io/ips: 172.16.2.114
