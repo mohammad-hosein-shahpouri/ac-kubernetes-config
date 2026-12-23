@@ -50,6 +50,12 @@ spec:
                   value: "2"
                 - name: VLLM_CPU_OMP_THREADS_BIND
                   value: "nobind"
+                - name: RAY_GRAFANA_HOST
+                  value: "http://172.16.2.114/"
+                - name: RAY_PROMETHEUS_HOST
+                  value: "http://172.16.2.114:8429/"
+                - name: RAY_PROMETHEUS_NAME
+                  value: "VictoriaMetrics"
               resources:
                 requests:
                   cpu: "2"
