@@ -30,7 +30,7 @@ spec:
             kubernetes.io/hostname: worker1
           containers:
             - name: ray-head
-              image: ghcr.io/mohammad-hosein-shahpouri/ac-serve-api:v0.1.1
+              image: ghcr.io/mohammad-hosein-shahpouri/ac-serve-api:v0.1.2
               imagePullPolicy: Always
               ports:
                 - containerPort: 6379
