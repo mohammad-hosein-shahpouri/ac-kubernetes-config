@@ -8,7 +8,7 @@ spec:
     applications:
       - name: qwen-app
         route_prefix: /
-        import_path: serve_qwen:entrypoint
+        import_path: main:entrypoint
         deployments:
           - name: qwen_vllm_deployment
             num_replicas: 1
@@ -28,38 +28,10 @@ spec:
               type: Unconfined
           nodeSelector:
             kubernetes.io/hostname: worker1
-          initContainers:
-            - name: install-deps
-              image: rayproject/ray:2.44.1-py311-cpu
-              command:
-                - bash
-                - -c
-                - |
-                  set -e
-                  sudo apt-get update -qq
-                  cd /tmp
-                  apt-get download libnuma1
-                  dpkg-deb -x libnuma1_*.deb /opt/deps/syslib
-                  rm -f libnuma1_*.deb
-                  pip install --no-cache-dir \
-                    --target=/opt/deps \
-                    --extra-index-url https://download.pytorch.org/whl/cpu \
-                    "https://github.com/vllm-project/vllm/releases/download/v0.17.1/vllm-0.17.1+cpu-cp38-abi3-manylinux_2_35_x86_64.whl" \
-                    fastapi pydantic pandas pyarrow scipy "protobuf>=5.29.6,<7"
-                  LD_LIBRARY_PATH="/opt/deps/syslib/usr/lib/x86_64-linux-gnu" PYTHONPATH="/opt/deps" python -c "import numpy, pandas, pyarrow, scipy, ray, ray.serve, torch; from google.protobuf.descriptor import FieldDescriptor; assert hasattr(FieldDescriptor, 'label'); from transformers import AutoTokenizer; from vllm import AsyncEngineArgs, AsyncLLMEngine, SamplingParams; from vllm.platforms.cpu import CpuPlatform; CpuPlatform.import_kernels(); assert hasattr(torch.ops._C, 'rotary_embedding'); print('OK:', numpy.__version__, scipy.__version__)"
-              resources:
-                requests:
-                  cpu: "2"
-                  memory: "4Gi"
-                limits:
-                  cpu: "5"
-                  memory: "10Gi"
-              volumeMounts:
-                - name: deps-volume
-                  mountPath: /opt/deps
           containers:
             - name: ray-head
-              image: rayproject/ray:2.44.1-py311-cpu
+              image: ghcr.io/mohammad-hosein-shahpouri/ac-serve-api:v0.1.0
+              imagePullPolicy: Always
               ports:
                 - containerPort: 6379
                   name: gcs-server
@@ -70,10 +42,6 @@ spec:
                 - containerPort: 8000
                   name: serve
               env:
-                - name: PYTHONPATH
-                  value: "/app:/opt/deps"
-                - name: LD_LIBRARY_PATH
-                  value: "/opt/deps/syslib/usr/lib/x86_64-linux-gnu"
                 - name: TORCH_COMPILE_DISABLE
                   value: "1"
                 - name: VLLM_TARGET_DEVICE
@@ -89,15 +57,4 @@ spec:
                 limits:
                   cpu: "5"
                   memory: "12Gi"
-              volumeMounts:
-                - name: code-volume
-                  mountPath: /app
-                - name: deps-volume
-                  mountPath: /opt/deps
-          volumes:
-            - name: code-volume
-              configMap:
-                name: qwen-serve-code
-            - name: deps-volume
-              emptyDir: {}
     workerGroupSpecs: []
