@@ -31,7 +31,7 @@ spec:
           containers:
             - name: ray-head
               image: ghcr.io/mohammad-hosein-shahpouri/ac-serve-api:v0.1.2
-              imagePullPolicy: Always
+              imagePullPolicy: IfNotPresent
               ports:
                 - containerPort: 6379
                   name: gcs-server
@@ -50,6 +50,8 @@ spec:
                   value: "2"
                 - name: VLLM_CPU_OMP_THREADS_BIND
                   value: "nobind"
+                - name: OMP_NUM_THREADS
+                  value: "4"
                 - name: RAY_PROMETHEUS_HOST
                   value: "http://vmsingle-victoriametrics.monitoring.svc.cluster.local:8428"
                 - name: RAY_PROMETHEUS_NAME
@@ -61,8 +63,8 @@ spec:
               resources:
                 requests:
                   cpu: "3"
-                  memory: "6Gi"
+                  memory: "7Gi"
                 limits:
                   cpu: "5"
-                  memory: "12Gi"
+                  memory: "10Gi"
     workerGroupSpecs: []

@@ -40,6 +40,8 @@ spec:
           name: qwen-service-serve-svc
           port: 8000
           weight: 1
+      timeouts:
+        request: 60s
       matches:
         - headers:
             - name: host
