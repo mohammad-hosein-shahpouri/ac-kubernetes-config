@@ -6,6 +6,7 @@ metadata:
 spec:
   hostnames:
     - 172.16.2.45
+    - 37.32.21.243
   parentRefs:
     - group: gateway.networking.k8s.io
       kind: Gateway
@@ -44,6 +45,10 @@ spec:
             - name: host
               type: Exact
               value: 172.16.2.45:8000
+        - headers:
+            - name: host
+              type: Exact
+              value: 37.32.21.243:8000
       #     path:
       #       type: PathPrefix
       #       value: /
